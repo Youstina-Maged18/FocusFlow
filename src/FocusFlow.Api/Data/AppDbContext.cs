@@ -1,15 +1,16 @@
 using FocusFlow.Api.Models;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace FocusFlow.Api.Data;
 
-public class AppDbContext : DbContext {
+public class AppDbContext
+    : IdentityUserContext<User, long> {
     public AppDbContext(
         DbContextOptions<AppDbContext> options)
         : base(options) {
     }
 
-    public DbSet<User> Users => Set<User>();
     public DbSet<Goal> Goals => Set<Goal>();
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
@@ -19,7 +20,7 @@ public class AppDbContext : DbContext {
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.Entity<User>(entity => {
-            entity.HasKey(u => u.Id);
+            entity.ToTable("Users");
 
             entity.Property(u => u.Name)
                 .HasMaxLength(100)

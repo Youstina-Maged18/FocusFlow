@@ -5,28 +5,24 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FocusFlow.Api.Services {
     public interface IGoalService {
-        Task<IReadOnlyList<GoalResponse>> GetGoalsAsync();
-        Task<GoalResponse?> GetGoalByIdAsync(long id);
-        Task<GoalResponse> CreateGoalAsync(CreateGoalRequest request);
-        Task<GoalResponse?> UpdateGoalAsync(long id, UpdateGoalRequest request);
-        Task<bool> DeleteGoalAsync(long id);
+        Task<IReadOnlyList<GoalResponse>> GetGoalsAsync(long userId);
+        Task<GoalResponse?> GetGoalByIdAsync(long id, long userId);
+        Task<GoalResponse> CreateGoalAsync(CreateGoalRequest request, long userId);
+        Task<GoalResponse?> UpdateGoalAsync(long id, UpdateGoalRequest request, long userId);
+        Task<bool> DeleteGoalAsync(long id, long userId);
     }
 
     public class GoalService : IGoalService {
         private readonly AppDbContext _context;
 
-        // Temporary development user until authentication is implemented.
-        private readonly long _devUserId;
-
-        public GoalService(AppDbContext context, IConfiguration configuration) {
+        public GoalService(AppDbContext context) {
             _context = context;
-            _devUserId = configuration.GetValue<long?>("DevUser:UserId") ?? 1;
         }
 
-        public async Task<IReadOnlyList<GoalResponse>> GetGoalsAsync() {
+        public async Task<IReadOnlyList<GoalResponse>> GetGoalsAsync(long userId) {
             var goals = await _context.Goals
                 .AsNoTracking()
-                .Where(g => g.UserId == _devUserId)
+                .Where(g => g.UserId == userId)
                 .OrderByDescending(g => g.CreatedAt)
                 .ThenBy(g => g.Id)
                 .ToListAsync();
@@ -34,27 +30,28 @@ namespace FocusFlow.Api.Services {
             return goals.Select(MapToResponse).ToList();
         }
 
-        public async Task<GoalResponse?> GetGoalByIdAsync(long id) {
+        public async Task<GoalResponse?> GetGoalByIdAsync(long id, long userId) {
             var goal = await _context.Goals
                 .AsNoTracking()
                 .FirstOrDefaultAsync(g =>
-                    g.Id == id && g.UserId == _devUserId);
+                    g.Id == id && g.UserId == userId);
 
             return goal is null ? null : MapToResponse(goal);
         }
 
-        public async Task<GoalResponse> CreateGoalAsync(CreateGoalRequest request) {
+        public async Task<GoalResponse> CreateGoalAsync(
+            CreateGoalRequest request,
+            long userId) {
             if (string.IsNullOrWhiteSpace(request.Title)) {
                 throw new ArgumentException("Goal title is required.");
             }
 
             var userExists = await _context.Users
-                .AnyAsync(u => u.Id == _devUserId);
+                .AnyAsync(u => u.Id == userId);
 
             if (!userExists) {
                 throw new InvalidOperationException(
-                    $"The development user with id {_devUserId} does not exist. " +
-                    "Create a user or set DevUser:UserId in configuration.");
+                    "The authenticated user no longer exists.");
             }
 
             var now = DateTimeOffset.UtcNow;
@@ -64,7 +61,7 @@ namespace FocusFlow.Api.Services {
                 Description = request.Description?.Trim(),
                 Status = request.Status ?? GoalStatus.Active,
                 Deadline = request.Deadline,
-                UserId = _devUserId,
+                UserId = userId,
                 CreatedAt = now,
                 UpdatedAt = now
             };
@@ -77,10 +74,11 @@ namespace FocusFlow.Api.Services {
 
         public async Task<GoalResponse?> UpdateGoalAsync(
             long id,
-            UpdateGoalRequest request) {
+            UpdateGoalRequest request,
+            long userId) {
             var goal = await _context.Goals
                 .FirstOrDefaultAsync(g =>
-                    g.Id == id && g.UserId == _devUserId);
+                    g.Id == id && g.UserId == userId);
 
             if (goal is null) {
                 return null;
@@ -114,10 +112,10 @@ namespace FocusFlow.Api.Services {
             return MapToResponse(goal);
         }
 
-        public async Task<bool> DeleteGoalAsync(long id) {
+        public async Task<bool> DeleteGoalAsync(long id, long userId) {
             var goal = await _context.Goals
                 .FirstOrDefaultAsync(g =>
-                    g.Id == id && g.UserId == _devUserId);
+                    g.Id == id && g.UserId == userId);
 
             if (goal is null) {
                 return false;

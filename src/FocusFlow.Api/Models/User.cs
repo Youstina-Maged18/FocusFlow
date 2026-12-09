@@ -1,8 +1,8 @@
+using Microsoft.AspNetCore.Identity;
+
 namespace FocusFlow.Api.Models {
-    public class User {
-        public long Id { get; set; }
+    public class User : IdentityUser<long> {
         public string Name { get; set; } = string.Empty;
-        public string Email { get; set; } = string.Empty;
         public string TimeZone { get; set; } = "UTC";
         public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
         public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;

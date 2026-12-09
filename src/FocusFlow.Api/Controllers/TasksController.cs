@@ -1,10 +1,13 @@
 using FocusFlow.Api.DTOs.TaskDTOs;
+using FocusFlow.Api.Extensions;
 using FocusFlow.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FocusFlow.Api.Controllers {
     [Route("[controller]")]
     [ApiController]
+    [Authorize]
     public class TasksController : ControllerBase {
         private readonly ITaskService _taskService;
 
@@ -13,17 +16,17 @@ namespace FocusFlow.Api.Controllers {
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetTasks([FromQuery] long userId) {
-            var tasks = await _taskService.GetTasksAsync(userId);
+        public async Task<IActionResult> GetTasks() {
+            var tasks = await _taskService.GetTasksAsync(User.GetUserId());
 
             return Ok(tasks);
         }
 
         [HttpGet("{id:long}")]
-        public async Task<IActionResult> GetTask(
-            long id,
-            [FromQuery] long userId) {
-            var task = await _taskService.GetTaskByIdAsync(id, userId);
+        public async Task<IActionResult> GetTask(long id) {
+            var task = await _taskService.GetTaskByIdAsync(
+                id,
+                User.GetUserId());
 
             if (task is null)
                 return NotFound(new { message = "Task not found." });
@@ -33,9 +36,10 @@ namespace FocusFlow.Api.Controllers {
 
         [HttpPost]
         public async Task<IActionResult> CreateTask(
-            [FromBody] CreateTaskDto request,
-            [FromQuery] long userId) {
-            var task = await _taskService.CreateTaskAsync(request, userId);
+            [FromBody] CreateTaskDto request) {
+            var task = await _taskService.CreateTaskAsync(
+                request,
+                User.GetUserId());
 
             if (task is null)
                 return BadRequest(new {
@@ -44,7 +48,7 @@ namespace FocusFlow.Api.Controllers {
 
             return CreatedAtAction(
                 nameof(GetTask),
-                new { id = task.Id, userId = task.UserId },
+                new { id = task.Id },
                 task
             );
         }
@@ -52,12 +56,11 @@ namespace FocusFlow.Api.Controllers {
         [HttpPut("{id:long}")]
         public async Task<IActionResult> UpdateTask(
             long id,
-            [FromBody] UpdateTaskDto request,
-            [FromQuery] long userId) {
+            [FromBody] UpdateTaskDto request) {
             var task = await _taskService.UpdateTaskAsync(
                 id,
                 request,
-                userId);
+                User.GetUserId());
 
             if (task is null)
                 return NotFound(new {
@@ -68,10 +71,10 @@ namespace FocusFlow.Api.Controllers {
         }
 
         [HttpDelete("{id:long}")]
-        public async Task<IActionResult> DeleteTask(
-            long id,
-            [FromQuery] long userId) {
-            var deleted = await _taskService.DeleteTaskAsync(id, userId);
+        public async Task<IActionResult> DeleteTask(long id) {
+            var deleted = await _taskService.DeleteTaskAsync(
+                id,
+                User.GetUserId());
 
             if (!deleted)
                 return NotFound(new { message = "Task not found." });
